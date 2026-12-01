@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Afinador Multi-Instrumentos de Cordas com sintetizador acústico, detecção por microfone em tempo real, calibração A4 e headstock dinâmico.">
+  <title>Afinador Studio — Multi-Instrumentos de Cordas</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='100%25' stop-color='%230284c7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M32 4C16 4 8 13 8 25c0 15 16 32 24 35 8-3 24-20 24-35C56 13 48 4 32 4z' fill='%230f172a' stroke='url(%23g)' stroke-width='4'/%3E%3Cpath d='M25 17v13a7 7 0 0 0 14 0V17M32 37v13' fill='none' stroke='%2310b981' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div class="app-shell" data-mode="ear">
+    <!-- Cabeçalho Superior -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
+            <path d="M16 2.5C8.5 2.5 4.5 7 4.5 13c0 7.2 7.6 15.2 11.5 16.5C19.9 28.2 27.5 20.2 27.5 13c0-6-4-10.5-11.5-10.5Z" fill="#0f172a" stroke="currentColor" stroke-width="2"/>
+            <path d="M12.5 9v6.2a3.5 3.5 0 0 0 7 0V9M16 18.8V25" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1 class="brand-title">Afinador Studio</h1>
+          <span class="brand-sub">Multi-Instrumentos</span>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <label class="select-pill" for="instrument-select" title="Selecionar instrumento">
+          <span class="sr-only">Instrumento</span>
+          <select id="instrument-select" class="select-input" aria-label="Selecionar instrumento"></select>
+        </label>
+
+        <nav class="mode-switch" role="tablist" aria-label="Modo de afinação">
+          <button
+            type="button"
+            id="tab-ear"
+            class="mode-tab is-active"
+            role="tab"
+            aria-selected="true"
+            aria-controls="ear-controls"
+            data-mode-target="ear"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+            <span>Ouvido</span>
+          </button>
+          <button
+            type="button"
+            id="tab-mic"
+            class="mode-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="mic-controls"
+            data-mode-target="mic"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="22"/>
+            </svg>
+            <span>Microfone</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Área Principal Compartilhada (Headstock Dinâmico + Painel do Modo Ativo) -->
+    <main class="workspace">
+      <section class="tuner-layout" aria-label="Área do afinador">
+        <!-- Coluna Esquerda: Seletor de Afinação + Headstock Dinâmico -->
+        <div class="stage-card">
+          <div class="stage-header">
+            <div class="tuning-selector-wrap">
+              <label for="tuning-select" class="field-label">Afinação</label>
+              <select id="tuning-select" class="select-input select-input--tuning" aria-label="Selecionar afinação"></select>
+            </div>
+            <div id="tuning-notes-strip" class="tuning-notes-strip" aria-label="Notas da afinação ativa"></div>
+          </div>
+
+          <!-- Palco do Headstock Dinâmico (renderizado via JS; interage com Ouvido e Microfone) -->
+          <div class="headstock-stage">
+            <div id="headstock-container" class="headstock" data-layout="3+3" role="group" aria-label="Tarraxas do instrumento">
+              <div id="peg-col-left" class="peg-column peg-column--left"></div>
+
+              <div class="headstock-body" aria-hidden="true">
+                <div class="headstock-crest">
+                  <span class="crest-dot"></span>
+                  <span id="headstock-model-label" class="crest-label">STUDIO</span>
+                  <span class="crest-dot"></span>
+                </div>
+                <svg id="headstock-strings-svg" class="headstock-strings-svg" viewBox="0 0 140 280" preserveAspectRatio="none"></svg>
+                <div class="headstock-nut"></div>
+              </div>
+
+              <div id="peg-col-right" class="peg-column peg-column--right"></div>
+            </div>
+          </div>
+
+          <p id="stage-hint" class="stage-hint">
+            Toque em uma tarraxa ou use as teclas <kbd>1</kbd>–<kbd>6</kbd> para ouvir a corda · <kbd>Espaço</kbd> para silenciar
+          </p>
+        </div>
+
+        <!-- Coluna Direita: Controles do Modo Ativo + Calibração A4 -->
+        <aside class="control-stack">
+          <!-- MODO 1: CONTROLES DE OUVIDO (FASE 1 INTACTA) -->
+          <div id="ear-controls" class="mode-panel" role="tabpanel" aria-labelledby="tab-ear">
+            <!-- Monitor da Nota Ativa -->
+            <div id="note-monitor" class="studio-card note-monitor" data-state="idle">
+              <div class="monitor-top">
+                <span id="monitor-string-badge" class="string-pill">6ª Corda</span>
+                <span id="monitor-status-pill" class="status-pill">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="monitor-status-text">Pronto</span>
+                </span>
+              </div>
+
+              <div class="monitor-center">
+                <div class="note-readout-wrap">
+                  <span id="monitor-note" class="monitor-note">E</span>
+                  <span id="monitor-octave" class="monitor-octave">2</span>
+                </div>
+                <div class="freq-readout">
+                  <span id="monitor-freq" class="monitor-freq">82.41</span>
+                  <span class="monitor-unit">Hz</span>
+                </div>
+              </div>
+
+              <div class="monitor-wave" aria-hidden="true">
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+                <span class="wave-bar"></span>
+              </div>
+
+              <div class="monitor-actions">
+                <button type="button" id="play-current-btn" class="btn btn-primary">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                    <polygon points="6 4 20 12 6 20 6 4"/>
+                  </svg>
+                  <span id="play-current-label">Tocar Nota</span>
+                </button>
+                <button type="button" id="stop-sound-btn" class="btn btn-danger" disabled>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                    <rect x="5" y="5" width="14" height="14" rx="2"/>
+                  </svg>
+                  <span>Parar Som</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Controle de Repetição Contínua (Loop) -->
+            <div class="studio-card loop-card">
+              <div class="card-row">
+                <div class="card-heading">
+                  <span class="card-title">Repetir Nota (Loop)</span>
+                  <span class="card-desc">Palhetada contínua sincronizada</span>
+                </div>
+                <label class="switch" for="loop-toggle">
+                  <input type="checkbox" id="loop-toggle" aria-label="Ativar modo repetir nota em loop">
+                  <span class="switch-track">
+                    <span class="switch-thumb"></span>
+                  </span>
+                </label>
+              </div>
+
+              <div class="slider-group" id="loop-interval-group">
+                <div class="slider-header">
+                  <label for="loop-interval-slider" class="slider-label">Intervalo</label>
+                  <output id="loop-interval-value" class="slider-value" for="loop-interval-slider">2.2s</output>
+                </div>
+                <input
+                  type="range"
+                  id="loop-interval-slider"
+                  class="studio-range"
+                  min="1500"
+                  max="3500"
+                  step="100"
+                  value="2200"
+                  aria-label="Intervalo do loop em segundos"
+                >
+                <div class="slider-scale" aria-hidden="true">
+                  <span>1.5s</span>
+                  <span>2.5s</span>
+                  <span>3.5s</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODO 2: AFINAÇÃO VIA MICROFONE (FASE 2) -->
+          <div id="mic-controls" class="mode-panel" role="tabpanel" aria-labelledby="tab-mic" hidden>
+            <div id="mic-tuner-card" class="studio-card mic-tuner-card" data-mic-state="idle" data-tune-status="idle">
+              <!-- Barra Superior: Botão Microfone + Status -->
+              <div class="mic-header">
+                <button type="button" id="mic-toggle-btn" class="btn btn-primary btn-mic-toggle">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                  </svg>
+                  <span id="mic-toggle-label">Ativar Microfone</span>
+                </button>
+
+                <span id="mic-live-pill" class="status-pill">
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span id="mic-live-text">Inativo</span>
+                </span>
+              </div>
+
+              <!-- Barra de Sub-modo: Automático vs. Corda Travada -->
+              <div id="mic-lock-bar" class="mic-lock-bar" data-locked="false">
+                <div class="mic-lock-info">
+                  <span class="lock-icon" id="mic-lock-icon" aria-hidden="true">⚡</span>
+                  <span id="mic-lock-badge" class="lock-label">Modo Automático (Auto)</span>
+                </div>
+                <button type="button" id="mic-unlock-btn" class="chip-btn chip-btn--accent" hidden>
+                  Voltar para Auto
+                </button>
+              </div>
+
+              <!-- Aviso de Erro Amigável (Permissão / Sem Microfone / HTTPS) -->
+              <div id="mic-error-banner" class="mic-error-banner" role="alert" hidden></div>
+
+              <!-- Medidor Visual Semicircular (Gauge) -->
+              <div id="tuner-gauge-container" class="tuner-gauge-container"></div>
+
+              <!-- Telemetria Central: Nota, Corda, Hz e Cents -->
+              <div class="mic-telemetry">
+                <div class="mic-note-block">
+                  <div class="note-readout-wrap">
+                    <span id="mic-note" class="mic-note">—</span>
+                    <span id="mic-octave" class="mic-octave"></span>
+                  </div>
+                  <span id="mic-string-label" class="mic-string-sub">Aguardando nota</span>
+                </div>
+
+                <div class="mic-metrics-block">
+                  <div class="mic-cents-pill" id="mic-cents-pill">
+                    <span id="mic-cents-value">0 cents</span>
+                  </div>
+                  <div class="mic-freq-line">
+                    <span id="mic-freq-detected">— Hz</span>
+                    <span class="mic-freq-sep" aria-hidden="true">/</span>
+                    <span id="mic-freq-target" class="mic-freq-target">Alvo — Hz</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Indicador Direcional de Alto Contraste -->
+              <div id="mic-direction-pill" class="mic-direction-pill" data-direction="idle" role="status" aria-live="polite">
+                Ative o microfone e toque uma corda
+              </div>
+
+              <!-- Medidor Discreto de Nível de Entrada (VU) com Linha de Corte Noise Gate -->
+              <div id="mic-vu-meter" class="vu-meter" data-zone="idle">
+                <div class="vu-header">
+                  <span class="vu-label">Nível de Entrada (VU)</span>
+                  <span id="mic-vu-status" class="vu-status">Inativo</span>
+                </div>
+                <div
+                  id="mic-vu-track"
+                  class="vu-track"
+                  role="progressbar"
+                  aria-label="Nível de sinal do microfone"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="0"
+                >
+                  <div id="mic-vu-fill" class="vu-fill"></div>
+                  <span id="mic-vu-gate" class="vu-gate-marker" title="Linha de corte do Noise Gate (RMS 0.012)"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controle Compartilhado de Calibração A4 -->
+          <div class="studio-card calibration-card">
+            <div class="card-row">
+              <div class="card-heading">
+                <span class="card-title">Calibração A<sub>4</sub></span>
+                <span class="card-desc">Referência harmônica global</span>
+              </div>
+              <div class="a4-badge-group">
+                <output id="a4-value" class="a4-readout" for="a4-slider">440.0 Hz</output>
+                <button type="button" id="a4-reset-btn" class="chip-btn" title="Restaurar padrão 440.0 Hz" hidden>440</button>
+              </div>
+            </div>
+
+            <div class="a4-controls">
+              <button type="button" id="a4-dec-btn" class="stepper-btn" aria-label="Diminuir calibração A4 em 0.5 Hz">−</button>
+              <input
+                type="range"
+                id="a4-slider"
+                class="studio-range"
+                min="432"
+                max="445"
+                step="0.5"
+                value="440"
+                aria-label="Calibração da frequência de referência A4 entre 432 Hz e 445 Hz"
+              >
+              <button type="button" id="a4-inc-btn" class="stepper-btn" aria-label="Aumentar calibração A4 em 0.5 Hz">+</button>
+            </div>
+            <div class="slider-scale" aria-hidden="true">
+              <span>432 Hz</span>
+              <span>440 Hz</span>
+              <span>445 Hz</span>
+            </div>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
